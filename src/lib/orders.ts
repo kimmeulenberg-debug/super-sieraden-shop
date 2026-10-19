@@ -463,3 +463,46 @@ export async function markTikkieOrderPaid(orderId: string): Promise<OrderRecord 
   }
   return data;
 }
+
+const REPORT_MAX_ORDERS = 1000;
+
+/** Alle bestellingen (nieuwste eerst) met een korte productomschrijving, voor rapportages. */
+export async function getOrdersForReport(): Promise<{ orders: PublicOrderRecord[]; itemsByOrder: Map<string, string> }> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    throw new OrderServiceError("Rapportage is niet beschikbaar: Supabase is niet geconfigureerd.", 503);
+  }
+
+  const { data: orders, error } = await supabase
+    .from("orders")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(REPORT_MAX_ORDERS)
+    .returns<OrderRecord[]>();
+  if (error) {
+    console.error("[lib/orders] Kon orders voor rapportage niet ophalen:", error);
+    throw new OrderServiceError("Bestellingen konden niet worden opgehaald.", 500);
+  }
+
+  const { data: items, error: itemsError } = await supabase
+    .from("order_items")
+    .select("order_id, product_name, quantity")
+    .limit(10000)
+    .returns<Pick<OrderItemRecord, "order_id" | "product_name" | "quantity">[]>();
+  if (itemsError) {
+    console.error("[lib/orders] Kon orderregels voor rapportage niet ophalen:", itemsError);
+    throw new OrderServiceError("Orderregels konden niet worden opgehaald.", 500);
+  }
+
+  const parts = new Map<string, string[]>();
+  for (const item of items ?? []) {
+    const list = parts.get(item.order_id) ?? [];
+    list.push(`${item.quantity}x ${item.product_name}`);
+    parts.set(item.order_id, list);
+  }
+
+  return {
+    orders: (orders ?? []).map(stripOrderSecrets),
+    itemsByOrder: new Map([...parts].map(([id, list]) => [id, list.join(", ")])),
+  };
+}

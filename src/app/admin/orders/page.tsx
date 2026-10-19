@@ -26,6 +26,23 @@ function AdminOrdersContent() {
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(searchParams.get('page') ? parseInt(searchParams.get('page')!) : 1);
   const [totalPages, setTotalPages] = useState(1);
+  const [sendingReport, setSendingReport] = useState(false);
+  const [reportNotice, setReportNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const sendReport = async () => {
+    setSendingReport(true);
+    setReportNotice(null);
+    try {
+      const response = await fetch('/api/reports/weekly', { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Versturen mislukt');
+      setReportNotice({ ok: true, text: 'Weekoverzicht is naar je e-mail gestuurd.' });
+    } catch (err) {
+      setReportNotice({ ok: false, text: err instanceof Error ? err.message : 'Versturen mislukt' });
+    } finally {
+      setSendingReport(false);
+    }
+  };
 
   const statusFilter = searchParams.get('status') || undefined;
 
@@ -69,6 +86,26 @@ function AdminOrdersContent() {
 
           <h1 className="text-3xl font-semibold text-gray-900 mb-2">Bestellingen</h1>
           <p className="text-gray-600">Beheer alle klantbestellingen</p>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <a
+              href="/api/reports/orders-csv"
+              className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              Download alle bestellingen (CSV)
+            </a>
+            <button
+              type="button"
+              onClick={sendReport}
+              disabled={sendingReport}
+              className="px-4 py-2 rounded-lg border border-[#C9A961] text-sm font-medium text-[#8a6f2f] hover:bg-[#C9A961]/10 disabled:opacity-50 transition-colors"
+            >
+              {sendingReport ? 'Bezig...' : 'Weekoverzicht nu mailen'}
+            </button>
+            {reportNotice && (
+              <span className={`text-sm ${reportNotice.ok ? 'text-green-700' : 'text-red-600'}`}>{reportNotice.text}</span>
+            )}
+          </div>
         </div>
 
         <div className="mb-6 flex gap-2 flex-wrap">

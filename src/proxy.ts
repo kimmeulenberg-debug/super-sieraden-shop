@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
  * Beveiligt het beheerdeel met HTTP Basic Auth (wachtwoord uit ADMIN_PASSWORD;
  * de gebruikersnaam maakt niet uit). Beschermd:
  *  - alle pagina's onder /admin
- *  - de orderlijst (GET /api/orders) met klantgegevens
+ *  - de orderlijst (GET /api/orders) en alle rapportages (/api/reports) met klantgegevens
  *  - alles behalve lezen onder /api/orders/:id (wijzigen, "markeer als betaald", melding opnieuw sturen)
  *  - het wijzigen van producten (alles behalve GET onder /api/products)
  * Zonder ADMIN_PASSWORD blijven deze routes dicht (fail closed).
@@ -26,6 +26,7 @@ function isProtected(request: NextRequest): boolean {
   const isRead = method === "GET" || method === "HEAD";
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return true;
+  if (pathname === "/api/reports" || pathname.startsWith("/api/reports/")) return true;
   if (pathname === "/api/orders") return isRead;
   if (pathname.startsWith("/api/orders/")) return !isRead;
   if (pathname === "/api/products" || pathname.startsWith("/api/products/")) return !isRead;
@@ -58,5 +59,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/orders/:path*", "/api/orders", "/api/products/:path*", "/api/products"],
+  matcher: ["/admin/:path*", "/api/orders/:path*", "/api/orders", "/api/products/:path*", "/api/products", "/api/reports/:path*"],
 };

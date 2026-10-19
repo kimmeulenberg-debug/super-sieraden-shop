@@ -331,6 +331,7 @@ export async function sendEmail(params: {
   html: string;
   text?: string;
   replyTo?: string;
+  attachments?: { filename: string; content: string }[]; // content = base64
 }): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM || 'Super Sieraden Shop <onboarding@resend.dev>';
@@ -353,6 +354,7 @@ export async function sendEmail(params: {
         subject: params.subject,
         html: params.html,
         text: params.text ?? htmlToText(params.html),
+        ...(params.attachments ? { attachments: params.attachments } : {}),
         ...(params.replyTo ? { reply_to: params.replyTo } : {}),
       }),
     });
